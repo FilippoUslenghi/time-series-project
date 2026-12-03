@@ -1,0 +1,19 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+data/
+sources/
+papers/
+template/
+2010-data.tar.gz
+index.html
+mind-the-gap.png
+.DS_Store
