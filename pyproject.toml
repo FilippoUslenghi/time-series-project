@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.15"
 dependencies = [
+    "chronos-forecasting>=3.0",
     "ipykernel>=7.4.0",
     "wfdb>=5.17.0",
 ]
