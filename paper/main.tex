@@ -1,0 +1,123 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+
+\title{Physiological Time-Series Forecasting with Pretrained Models}
+\author{Livia Colucci, Filippo Uslenghi}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+% Target length: four pages. Suggested allocation (including the title):
+% Introduction: 0.5 page; Dataset: 0.5 page; Methods: 1 page;
+% Results: 1.5 pages; Conclusions: 0.5 page.
+% If references are required within the limit, reserve space for them.
+
+\section{Introduction}
+\label{sec:introduction}
+
+In the context of the PhD class \textit{Time-series exploration with machine and deep learning}, this project deals with forecasting of physiological time-series.
+
+Forecasting physiological signals can be of interest for several reasons. One example is intensive care unit (ICU) monitoring, where multiple channels are recorded simultaneously, but transient disruptions, such as a detached sensor, can cause segments of one signal to be lost. In such cases, forecasting can be used to estimate the missing values in the affected channel. Given that the number and type of recorded channels may vary across patient, having one single model that is able to forecast any of the recorded signals would be interesting. In addition, having a pretrained model would mean that signals from any patient can be forecast as soon as enough context is recorded, without needing to train the models on the data from the single patient. \textbf{[TODO: add two more usages if there is space]}
+
+For this reason, this project aims to verify whether one pretrained model can forecast a range of physiological time-series without additional training or fine-tuning.
+
+% \textit{[Introduce time series forecasting and its relevance to the application studied in this project.]}
+
+% \textit{[Describe the main challenges and limitations of forecasting, then motivate the use of pretrained models.]}
+% \textit{[State the project aim and the specific research question(s) that the experiments will answer.]}
+
+\section{Dataset}
+\label{sec:dataset}
+
+% \textit{[Describe the data source, signals, number and duration of recordings, sampling frequency, and relevant characteristics. Explain inclusion criteria, preprocessing, and how the forecasting targets are defined.]}
+
+The data included in this project come from \href{https://physionet.org/content/challenge-2010/1.0.0/}{2010 Physionet Challenge} within the international Computing in Cardiology conference. Data include 300 ICU recordings with a variable number of channels. The channels include arterial blood pressure (APB), electrocardiogram (ECG), central venous pressure (CVP), intracranial pressure (ICP), pulmonary artery pressure (PAP), plethysmographic signal (PLETH), respiration (RESP), and Umbilical Arterial Pressure (UAP). All signals are sampled at 125~Hz and last 10~minutes. To mimic transient corruption or loss of one or more signals, the last 30~s of one among the recorded channels were replaced with a gap. Indeed, the goal of the challenge was to forecast the missing 30 seconds at the end of these signals.
+
+In this project, signals belonging to the same channel were grouped together so that different forecasting methods could be tested in different domains. Table~\ref{tab:channels} reports the number of signals available for each domain.
+
+\begin{table}
+    \centering
+    \begin{tabular}{ccccccccc}
+        Channel & APB & ECG & CVP & ICP & PAP & PLETH & RESP & UAP \\
+        Number of signals & 43 & 132 & 28 & 9 & 2 & 40 & 44 & 1\\
+    \end{tabular}
+    \caption{Number of signals to be forecast for each domain.}
+    \label{tab:channels}
+\end{table}
+
+
+\section{Methods}
+\label{sec:methods}
+% \textit{[Describe the pretrained models and comparison baselines, including model versions and whether they are used zero-shot or adapted to the data.]}
+Initial analysis of the data was performed to observe whether the signals could be considered to be stationary in the 9.5~minutes prior to the gap. This check was performed with the \texttt{stationarity\_test\_adf} test from the {\texttt{darts}\footnote{https://unit8co.github.io/darts/} library. In addition, seasonality was verified with \texttt{darts}' \texttt{check\_seasonality} method. Signals that were not stationary or which did not present a seasonality were excluded from further analysis.
+
+Two baseline models were chosen to compare the performances of the pretrained model to: the Seasonal Naive and the Linear Regression models. For these two models, the context length was taken to be the whole 9.5~minutes prior to the gap. The period for the Seasonal Naive and the lag for the Linear Regression model were set to be the period returned by the \texttt{check\_seasonality} method for all channels but the ECG. In this latter case, the period was estimated by looking at the interval between consecutive peaks in the QRScomplex (the RR~interval).
+
+For the pretrained model, Chronos-3 was chosen, as it is the latest version available of the general purpose foundation model for time-series forecasting released by Amazon. For trading between computational power availability and performance, the base model was adopted, with 473M parameters. Given that to run this model in zero-shot prediction a GPU is required, a NVIDIA Tesla T4 was used through the Colab platform.
+
+The maximum context accepted by Chronos-3 is of 32{,}768 time steps, while the 9.5 seconds of available data of the signals to forecast comprise 71{,}250 time steps. This forced the model to consider only the last $\sim46\%$ of the history. Furthermore, 
+
+\textbf{\textit{[Define the experimental protocol: data splits, context length,
+forecasting horizon, model settings, and measures taken to ensure a fair
+comparison. State how any parameters are selected.]}}
+
+% \textit{[Define the evaluation metrics and explain how results are aggregated across signals, recordings, and experimental settings.]}
+Forecasts were evaluated with metrics from the \texttt{darts} library, namely the mean absolute error (MAE), mean absolute percentage error (MAPE), root mean square error (RMSE) and the mean absolute scaled error (MASE). In this latter case, the \texttt{m} parameter was set to 1 so that the comparison would be made against a naive model repeating the last sample across the whole forecast.
+
+To test the project's hypothesis that a single pretrained model can serve series from every domain, the forecast performance within each channel were averaged, yielding one mean value of the performance metric per method and per channel. Comparing these means ultimately allows to evaluate the initial hypothesis.
+
+\section{Results}
+\label{sec:results}
+The time-series included in this project are reported in Fig.~\ref{fig:channels}. Visual inspection of the time-series shows that all channels have a seasonality. In addition, visual inspection reveals that the only available signal for UAP is a constant, hence it is discarded from further analysis.
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{Channels_raw.png}
+    \caption{Examples of raw signals, one for each channel. For visualization purposes, only 10~s are reported.}
+    \label{fig:channels}
+\end{figure}
+
+Seasonality of the available time-series is confirmed by the \texttt{check\_seasonality} method, that reports that all signals have a seasonality. Two more constant signals, belonging to the CVP channels, are constant and are hence also discarded from further analysis.
+For what concerns stationarity, results from the \texttt{stationarity\_test\_adf} show that four signals are non-stationary in the 9.5~minutes prior to the gap, of which two belong to the APB channel, one to the ECG and the last to the CVP. These recordings are excluded from further analysis.
+
+Upon forecasting, error metrics were compared to observe which models led to the smallest error. Results, reported in Fig.~\ref{fig:metrics}, show that ...
+
+% \textit{[Present the main quantitative comparison in a compact table or figure. Describe the key differences across models and experimental settings.]}
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{metrics_barplot.png}
+    \caption{Examples of raw signals, one for each channel. For visualization purposes, only 10~s are reported.}
+    \label{fig:metrics}
+\end{figure}
+
+\textit{[Include representative forecast plots where useful. Discuss observed
+strengths, failure cases, and limitations, and relate the findings to the
+research question(s).]}
+
+\section{Conclusions}
+\label{sec:conclusions}
+
+\textit{[Answer the research question(s), summarize the main findings and their
+practical implications, and state the main limitations and possible future
+work.]}
+
+\section{Checklist}
+\begin{itemize}
+    \item the research question and why it matters to you
+    \item the data, and why the question can be tested on them
+    \item the methods and the evaluation protocol
+    \item the results of your tests
+    \item next steps that may be undertaken for the project
+    \item Coding agents and other AI tools are allowed but not required. If you use them, please declare the tools at the end of the report.
+\end{itemize}
+% Optional references: uncomment once a references.bib file is available.
+% \bibliographystyle{unsrt}
+% \bibliography{references}
+
+\end{document}
